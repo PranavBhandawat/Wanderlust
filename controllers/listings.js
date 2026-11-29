@@ -137,7 +137,7 @@ module.exports.renderBookingSummary = async (req, res) => {
     let userId = req.user._id;
     console.log(userId);
 
-    let listing = await Listing.findById(id);
+    let listing = await Listing.findById(id).populate("reviews");
     let user = await User.findById(userId);
     let bookingDates = req.query;
     // console.log(req.user);

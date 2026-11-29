@@ -13,13 +13,14 @@
             <b><h3><%= listing.title %></h3></b>
         </div>
 
-        <form action="/listings/<%= listing.id %>/booking" method="GET">
-            <input id="checkin" name="checkin" placeholder="Check-in" readonly />
-            <input id="checkout" name="checkout" placeholder="Check-out" readonly />
-            <button class="btn">Book</button>
-        </form>
-
         <div class="card col-12 col-md-6 offset-md-3 show-card listing-card">
+            <form action="/listings/<%= listing.id %>/booking" method="GET" class="booking-form">
+                <div class="booking-dates">
+                    <input id="checkin" name="checkin" placeholder="Check-in" readonly class="booking-item"/>
+                    <input id="checkout" name="checkout" placeholder="Check-out" readonly class="booking-item"/>
+                </div>
+                <button class="btn btn-success booking-item">Book</button>
+            </form>
             <img src="<%= listing.image.url %>" class="card-img-top show-img" alt="listing-image">
             <div class="card-body">
                 <p class="card-text">

@@ -1,6 +1,61 @@
 <%- layout("/layouts/boilerplate") %>
+<link rel="stylesheet" href="/css/booking.css">
 
-<h1><%= listing.title %></h1>
-<h1><%= user.username %></h1>
-<h1><%= bookingDates.checkin %></h1>
-<h1><%= bookingDates.checkout %></h1>
+<%
+  const taxes  = 0.18;
+  const start  = new Date(bookingDates.checkin);
+  const end    = new Date(bookingDates.checkout);
+  const nights = Math.round((end - start) / (1000 * 60 * 60 * 24));
+
+  const opts = { day: "numeric", month: "short", year: "numeric" };
+  const prettyCheckin  = start.toLocaleDateString("en-GB", opts);
+  const prettyCheckout = end.toLocaleDateString("en-GB", opts);
+
+  const subtotal  = nights * listing.price;
+  const taxAmount = subtotal * taxes;
+  const total     = subtotal + taxAmount;
+%>
+
+<div class="col-8 offset-2 mt-3 mb-3 booking-card">
+    <div class="card-header">
+        <img src="<%= listing.image.url %>" class="card-img-top show-img booking-img" alt="listing-image">
+        <div class="card-header-text">
+            <h5><b><%= listing.title %></b></h5>
+            <div class="card-header-rating">
+                <b>&#x2605;</b> &nbsp;
+                <% let sumRating = 0 %>
+                <% for(rev of listing.reviews){ %>
+                    <% sumRating += rev.rating %>
+                <% } %>
+                <b><p class="card-rating"><%= sumRating / (listing.reviews.length) %> (<%= listing.reviews.length %>)</p></b>
+            </div>
+        </div>
+    </div>
+
+    <hr>
+    <div>
+        <b><p>Dates</p></b>
+        <p><%= prettyCheckin %> <b>&#x2192;</b> <%= prettyCheckout %> (<%= nights %> nights)</p>
+    </div>
+    
+    <hr>
+    <div>
+        <b><p>Price details</p></b>
+        <div class="card-header price-details">
+            <p><%= nights %> nights × &#8377;<%= listing.price.toLocaleString("en-IN") %></p>
+            <p>&#8377;<%= subtotal.toLocaleString("en-IN") %></p>
+        </div>
+        <div class="card-header price-details">
+            <p>Taxes 18% GST</p>
+            <p>&#8377;<%= taxAmount.toLocaleString("en-IN") %></p>
+        </div>
+    </div>
+
+    <hr>
+    <div class="card-header price-details">
+        <p><b>Total INR</b></p>
+        <p><b>&#8377; <%= total.toLocaleString("en-IN") %></b></p>
+    </div>
+
+    <button class="btn btn-success btn-payment">Continue to payment</button>
+</div>
