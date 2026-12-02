@@ -16,6 +16,7 @@
   const total     = subtotal + taxAmount;
 %>
 
+<b><h3 class="col-8 offset-2 mt-3 mb-3">Booking Summary</h3></b>
 <div class="col-8 offset-2 mt-3 mb-3 booking-card">
     <div class="card-header">
         <img src="<%= listing.image.url %>" class="card-img-top show-img booking-img" alt="listing-image">
@@ -57,5 +58,8 @@
         <p><b>&#8377; <%= total.toLocaleString("en-IN") %></b></p>
     </div>
 
-    <button class="btn btn-success btn-payment">Continue to payment</button>
+    <button id="rzp-button" class="btn btn-success btn-payment" data-nights="<%= nights %>" data-listing-id="<%= listing._id %>" data-checkin="<%= bookingDates.checkin %>" data-checkout="<%= bookingDates.checkout %>">Continue to payment</button>
+    <p class="payment-info">&#9432; &nbsp; Payment supported on all browsers except Internet Explorer</p>
 </div>
+
+<script src="/javascript/booking.js"></script>

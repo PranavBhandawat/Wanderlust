@@ -10,6 +10,8 @@ const { embed, listingToText } = require("../utils/embeddings");
 const { retrieveListings } = require("../utils/retrieve");
 const { generateRecommendation } = require("../utils/generate");
 
+const razorpay = require("../razorpayConfig");
+
 module.exports.index = async (req, res) => {
     let q = req.query.q;
     let category = req.query.category; 
@@ -143,4 +145,27 @@ module.exports.renderBookingSummary = async (req, res) => {
     // console.log(req.user);
     // console.log(`listing: ${id}`);
     res.render("./listings/booking.ejs", { listing, user, bookingDates});
+}
+
+module.exports.renderOrders = async (req, res) => {
+    let { id } = req.params;
+    let { nights } = req.body;
+    let userId = req.user._id;
+    const listing = await Listing.findById(id); 
+
+    const amount = Math.round(listing.price * nights * 1.18 * 100); 
+
+    const options = {
+        amount,
+        currency: "INR",
+        receipt: `receipt_${Date.now()}`,
+        notes: {
+            listingId: id,
+            nights: nights,
+            checkin: req.body.checkin,    
+            checkout: req.body.checkout,
+        },
+    };
+    const order = await razorpay.orders.create(options);
+    res.json(order);  
 }

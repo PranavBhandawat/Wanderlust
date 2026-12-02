@@ -28,4 +28,7 @@ router.get("/:id/edit", isLoggedIn, isOwner, wrapAsync(listingController.renderE
 //Booking
 router.get("/:id/booking", isLoggedIn, wrapAsync(listingController.renderBookingSummary));
 
+//Orders
+router.post("/:id/orders", isLoggedIn, wrapAsync(listingController.renderOrders))
+
 module.exports = router;
