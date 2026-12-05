@@ -1,5 +1,6 @@
 const Listing = require("../models/listing.js");
 const User = require("../models/user.js");
+const Booking = require("../models/booking.js");
 const mbxGeocoding = require('@mapbox/mapbox-sdk/services/geocoding');
 const mapToken = process.env.MAP_TOKEN;
 
@@ -11,6 +12,7 @@ const { retrieveListings } = require("../utils/retrieve");
 const { generateRecommendation } = require("../utils/generate");
 
 const razorpay = require("../razorpayConfig");
+const crypto = require("crypto"); //built-in
 
 module.exports.index = async (req, res) => {
     let q = req.query.q;
@@ -142,30 +144,79 @@ module.exports.renderBookingSummary = async (req, res) => {
     let listing = await Listing.findById(id).populate("reviews");
     let user = await User.findById(userId);
     let bookingDates = req.query;
-    // console.log(req.user);
-    // console.log(`listing: ${id}`);
     res.render("./listings/booking.ejs", { listing, user, bookingDates});
-}
+};
 
 module.exports.renderOrders = async (req, res) => {
+  let { id } = req.params;
+  let { nights, checkin, checkout } = req.body;
+
+  const listing = await Listing.findById(id);
+  if (!listing) throw new ExpressError(404, "Listing not found");
+
+  const amount = Math.round(listing.price * nights * 1.18 * 100);
+
+  const newBooking = new Booking();          
+  newBooking.listing   = listing._id;
+  newBooking.user      = req.user._id;
+  newBooking.nights    = nights;
+  newBooking.checkIn   = checkin;            
+  newBooking.checkOut  = checkout;
+  newBooking.totalPrice = amount;
+
+  const options = {
+    amount,
+    currency: "INR",
+    receipt: newBooking._id.toString(),
+    notes: { listingId: newBooking.listing.toString(), nights, checkin, checkout },
+  };
+  const order = await razorpay.orders.create(options);
+
+  newBooking.razorpayOrderId = order.id;     
+  await newBooking.save();                    
+
+  res.json({ order, key: process.env.RAZORPAY_KEY_ID });
+};
+
+module.exports.renderPaymentFailed = async (req, res) => {
     let { id } = req.params;
-    let { nights } = req.body;
-    let userId = req.user._id;
-    const listing = await Listing.findById(id); 
+    let { error, orderId, checkin, checkout } = req.query;
 
-    const amount = Math.round(listing.price * nights * 1.18 * 100); 
+    if (orderId) {
+        const booking = await Booking.findOne({ razorpayOrderId: orderId });
+        if (booking) { 
+            booking.status = "failed"; 
+            await booking.save(); 
+        }
+    }
 
-    const options = {
-        amount,
-        currency: "INR",
-        receipt: `receipt_${Date.now()}`,
-        notes: {
-            listingId: id,
-            nights: nights,
-            checkin: req.body.checkin,    
-            checkout: req.body.checkout,
-        },
-    };
-    const order = await razorpay.orders.create(options);
-    res.json(order);  
-}
+    req.flash("error", error || "Payment failed. Please try again.");
+    res.redirect(`/listings/${id}/booking?checkin=${checkin}&checkout=${checkout}`);
+};
+
+module.exports.verifyPayment = async (req, res) => {
+  const { id } = req.params;
+  const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body;
+
+  let booking = await Booking.findOne({razorpayOrderId : razorpay_order_id});
+
+  const generatedSignature = crypto
+    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+    .update(razorpay_order_id + "|" + razorpay_payment_id)  
+    .digest("hex");
+
+  if (generatedSignature === razorpay_signature) {
+    // success
+    booking.status = "confirmed";
+    booking.razorpayPaymentId = razorpay_payment_id;
+    await booking.save();
+    req.flash("success", "Payment successful! Your booking is confirmed.");
+    res.json({ redirect: "/listings" });
+  } else {
+    // failure
+    booking.status = "failed";
+    await booking.save();
+    req.flash("error", "Payment verification failed. Please try again.");
+    res.json({ redirect: `/listings/${id}` });
+  }
+};

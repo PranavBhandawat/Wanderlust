@@ -29,6 +29,12 @@ router.get("/:id/edit", isLoggedIn, isOwner, wrapAsync(listingController.renderE
 router.get("/:id/booking", isLoggedIn, wrapAsync(listingController.renderBookingSummary));
 
 //Orders
-router.post("/:id/orders", isLoggedIn, wrapAsync(listingController.renderOrders))
+router.post("/:id/orders", isLoggedIn, wrapAsync(listingController.renderOrders));
+
+//Payment Failed middleman
+router.get("/:id/paymentFailed", isLoggedIn, wrapAsync(listingController.renderPaymentFailed));
+
+//Payment verification
+router.post("/:id/verify", wrapAsync(listingController.verifyPayment));
 
 module.exports = router;
