@@ -1,16 +1,16 @@
 # Wanderlust
 
-> A full-stack accommodation-listing platform (Airbnb-style) where users can discover, list, and review stays — featuring an **AI-powered search concierge** that understands natural-language queries.
+> A full-stack accommodation-listing platform (Airbnb-style) where users can discover, list, review and book stays with secure online payments, featuring an **AI-powered search concierge** that understands natural-language queries.
 
 **🔗 Live Demo: [wanderlust-lkwa.onrender.com/listings](https://wanderlust-lkwa.onrender.com/listings)**
 
-> ⏳ *Note: the app is hosted on a free tier that sleeps after inactivity — the first load may take ~30–50 seconds to wake up, then it's fast.*
+> ⏳ *Note: the app is hosted on a free tier that sleeps after inactivity. Hence, the first load may take ~30–50 seconds to wake up, then it's fast.*
 
 ---
 
 ## Overview
 
-Wanderlust is a server-rendered web application where travelers can browse property listings, view them on an interactive map, read and write reviews, and create their own listings with image uploads. Beyond standard search, it includes a **Retrieval-Augmented Generation (RAG) concierge**: type something like *"a cozy mountain cabin in India"* and the app semantically ranks matching listings and generates a natural-language recommendation.
+Wanderlust is a server-rendered web application where travelers can browse property listings, view them on an interactive map, read and write reviews, create their own listings with image uploads**, and book stays for selected dates through a secure online payment flow**. Beyond standard search, it includes a **Retrieval-Augmented Generation (RAG) concierge**: type something like *"a cozy mountain cabin in India"* and the app semantically ranks matching listings and generates a natural-language recommendation.
 
 ---
 
@@ -23,6 +23,9 @@ Wanderlust is a server-rendered web application where travelers can browse prope
 - **AI Search Concierge (RAG)** — semantic, natural-language search that retrieves relevant listings and generates a tailored recommendation.
 - **Responsive UI** — built with Bootstrap 5, works across mobile and desktop.
 - **Flash messaging & robust error handling** — clear user feedback and centralized error middleware.
+- **Booking flow with a date-range calendar** — guests pick check-in/check-out dates (Litepicker), then see a summary with nights, per-night price, 18% GST, and total.
+- **Online payments (Razorpay)** — server-side order creation, the Razorpay Checkout popup, and HMAC-SHA256 signature verification, with bookings tracked through a `pending → confirmed / failed` lifecycle.
+- **Automated tests** — a Jest + Supertest suite covering the listings and order-creation endpoints, including authenticated requests.
 
 ---
 
@@ -35,6 +38,19 @@ The search feature combines classic retrieval with a language model:
 3. **Generation:** The top-ranked listings are passed as context to the **Groq API** (`openai/gpt-oss-20b`), which produces a grounded, conversational recommendation.
 
 This design keeps costs low — only the low-volume generation step hits a paid API, while the high-volume embedding runs locally.
+
+## The Payment & Booking Flow — How It Works
+
+1. **Select dates** → the guest picks a check-in/check-out range and sees a booking summary (nights × price + 18% GST).
+2. **Create order** → the backend reads the listing's price *from the database* (never the client), creates a `pending` booking, and creates a matching Razorpay order.
+3. **Pay** → the Razorpay Checkout popup opens and the guest pays.
+4. **Verify** → the backend recomputes the HMAC-SHA256 signature (`order_id | payment_id`) and only confirms the booking on a match.
+5. **Fail gracefully** → a failed payment marks the booking `failed` and shows the decline reason.
+
+**Security:** the Razorpay secret stays server-side, the amount is derived from the trusted DB price, and the signature is verified on the backend before any booking is confirmed.
+
+**How to test:** The app runs in Razorpay test mode, therefore, no real money is charged. On the Razorpay pop-up, select "Netbanking" and choose any bank. After that select the output of the transaction -> "Success" OR "Failure". 
+(Avoid the card option since test cards are often rejected as "international.")
 
 ---
 
@@ -52,6 +68,9 @@ This design keeps costs low — only the low-volume generation step hits a paid 
 | **Validation** | Joi |
 | **Frontend** | Bootstrap 5 |
 | **DevOps** | Docker, Render |
+| **Payments** | Razorpay (order creation, Checkout, signature verification) |
+| **Date Picker** | Litepicker |
+| **Testing** | Jest, Supertest |
 
 ---
 
@@ -61,7 +80,7 @@ This design keeps costs low — only the low-volume generation step hits a paid 
 
 - [Node.js](https://nodejs.org/) (v20+)
 - A [MongoDB](https://www.mongodb.com/atlas) database (local or Atlas)
-- Accounts/API keys for **Cloudinary**, **Mapbox**, and **Groq**
+- Accounts/API keys for **Cloudinary**, **Mapbox**, **Groq** and **Razorpay** (test keys are fine)
 
 ### Installation
 
@@ -88,6 +107,9 @@ CLOUD_API_SECRET=your_cloudinary_api_secret
 
 MAP_TOKEN=your_mapbox_token
 GROQ_API_KEY=your_groq_api_key
+
+RAZORPAY_KEY_ID=your_razorpay_test_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
 ```
 
 > Adjust the Cloudinary variable names to match those referenced in your `cloudConfig.js`.
@@ -130,27 +152,42 @@ The app is containerized via the included `Dockerfile` and deployed to **Render*
 
 ```
 Wanderlust/
-├── controllers/      # Route logic (listings, reviews, users)
-├── init/             # DB seeding & embedding scripts
-├── models/           # Mongoose schemas (listing, review, user)
-├── public/           # Static assets (CSS, client-side JS)
-├── routes/           # Express routers
-├── utils/            # Helpers (RAG: embeddings, retrieve, generate; error handling)
-├── views/            # EJS templates
+├── controllers/          # Route logic (listings, reviews, users, booking)
+├── init/                 # DB seeding & embedding scripts
+├── models/               # Mongoose schemas (listing, review, user, booking)
+├── public/
+│   ├── css/              # Stylesheets
+│   └── javascript/       # Client-side JS (booking/payment, edit form, etc.)
+├── routes/               # Express routers
+├── tests/                # Jest + Supertest test suite
+├── utils/                # Helpers (RAG: embeddings, retrieve, generate; error handling)
+├── views/
+│   ├── includes/         # Partials (navbar, flash, footer)
+│   ├── layouts/          # Boilerplate layout
+│   ├── listings/         # Listing pages (index, show, new, edit, booking)
+│   ├── users/            # Auth pages (login, signup)
+│   └── error.ejs         # Error page
+├── app.js                # App entry point
+├── cloudConfig.js        # Cloudinary configuration
+├── razorpayConfig.js     # Razorpay SDK instance
+├── middleware.js         # Custom middleware (auth checks, validation)
+├── schema.js             # Joi validation schemas
 ├── Dockerfile
 ├── docker-compose.yml
-├── app.js            # App entry point
-└── schema.js         # Joi validation schemas
+├── .dockerignore
+├── .gitignore
+└── package.json
 ```
 
 ---
 
 ## Roadmap
 
+- [ ] Availability & date-blocking (prevent double-bookings)
+- [ ] Auto-cleanup of abandoned `pending` bookings (TTL index)
+- [ ] Host payouts via Razorpay Route
 - [ ] Google OAuth sign-in
-- [ ] Payment integration (Stripe)
 - [ ] Automated testing in CI (GitHub Actions)
-- [ ] Booking & availability calendar
 
 ---
 
