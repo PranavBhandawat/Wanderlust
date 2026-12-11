@@ -24,6 +24,8 @@ const listingSchema = new mongoose.Schema({
     },
     price: {
         type: Number,
+        required: true,
+        min: 1,
     },
     location: {
         type: String,
