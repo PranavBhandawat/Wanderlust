@@ -15,6 +15,7 @@ payBtn.addEventListener("click", async () => {
    });
 
   const data = await res.json();
+  console.log(data);
   const order = data.order;    
   const key = data.key;
 

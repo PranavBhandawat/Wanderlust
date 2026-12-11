@@ -15,7 +15,7 @@ beforeAll(async () => {
     new User({ email: "a@a.com", username: "test" }),
     "pass123",
   );
-
+  
   // create a listing owned by that user:
   listing = await Listing.create({
     title: "Test",
@@ -27,6 +27,9 @@ beforeAll(async () => {
     category: ["Trending"],
     geometry: { type: "Point", coordinates: [75.78, 26.91] },
   });
+  
+  agent = request.agent(app);
+  await agent.post("/login").type("form").send({ username: "test", password: "pass123" });
 });
 
 afterAll(async () => {
@@ -56,6 +59,17 @@ describe("The /listings endpoint", () => {
   test("Listing not found hence returns status 400 ", async () => {
     const res = await request(app).get("/listings/randomListingId");
     expect(res.statusCode).toBe(400);
+  });
+
+  // Test Case 4
+  test("Creates a Razorpay order for a logged-in user", async () => {
+    const res = await agent
+    .post(`/listings/${listing._id}/orders`)
+    .send({ nights: 2, checkin: "2026-12-10", checkout: "2026-12-12" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.key).toBe(process.env.RAZORPAY_KEY_ID);
+    expect(res.body.order.id).toBeDefined();
   });
 
 });
