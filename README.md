@@ -193,7 +193,7 @@ Wanderlust/
 
 ## Acknowledgements
 
-Built as a major project while following the **Apna College** Full-Stack Web Development curriculum, extended with an **original RAG-based AI search feature**, **automated testing**, **tag-based filters**, **authorization-based ability to post reviews**, **various UI-based changes etc**.
+Built as a major project while following the **Apna College** Full-Stack Web Development curriculum, extended with an **original RAG-based AI search feature**, a **complete booking & payment system (Razorpay)**, **automated testing**, **tag-based filters**, **authorization-based ability to post reviews**, **various UI-based changes etc**.
 
 ---
 
