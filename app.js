@@ -21,12 +21,12 @@ const listingRouter = require("./routes/listing.js");
 const reviewRouter = require("./routes/review.js");
 const userRouter = require("./routes/user.js");
 
-const MONGO_URL = process.env.MONGO_URL || "mongodb://127.0.0.1:27017/wanderlust"; //local database
-// const dbUrl = process.env.ATLASDB_URL; //Atlas database
+// const MONGO_URL = process.env.MONGO_URL || "mongodb://127.0.0.1:27017/wanderlust"; //local database
+const dbUrl = process.env.ATLASDB_URL; //Atlas database
 
 async function main() {
 //   await mongoose.connect(dbUrl);
-  await mongoose.connect(MONGO_URL);
+  await mongoose.connect(dbUrl);
 } 
 
 app.set("view engine", "ejs");
@@ -37,14 +37,14 @@ app.engine("ejs", ejsMate);
 app.use(express.static(path.join(__dirname, "/public")));
 
 const store = MongoStore.create({
-    mongoUrl: MONGO_URL, //whichever db is passed here either the local db (MONGO_URL) or mongo atlas' (dbUrl) that will be used
+    mongoUrl: dbUrl, //whichever db is passed here either the local db (MONGO_URL) or mongo atlas' (dbUrl) that will be used
     crypto: {
         secret: process.env.SECRET,
     },
     touchAfter: 24*3600, //touchAfter duration is provided in seconds
 });
 
-store.on("error", () => {
+store.on("error", (err) => {
     console.log("ERROR in MONGO SESSION STORE!", err);
 })
 
